@@ -13,6 +13,8 @@ needed.
 
 **Datasets:** Solana validator stats (live), SOL stake unlock calendar (hourly).
 
+Also on PayAPI Market: [Solana validator stats](https://payapi.market/api/solana-validator-stats-list-solana-validators-ranked-by-stake-vote-credits) and [SOL stake unlock calendar](https://payapi.market/api/sol-stake-unlock-calendar-get-the-sol-unlock-schedule-by-day-week-or-month).
+
 ## Principles
 
 - **Find demand cheaply.** Each experiment is a few endpoints computed live
@@ -218,7 +220,7 @@ curl -i "localhost:8787/v1/solana-validators/validator?vote=JDMq8hxZnad2smKLGkFb
 - [x] Both paid HTTP routes listed in the CDP x402 Bazaar (seen 2026-11-15) without paying ourselves: the settlements from PayAPI's review and from x402 crawlers were enough. The 2 MCP tools are not listed yet; the manual workflow **List in x402 Bazaar** (`.github/workflows/bazaar-list.yml`, repository secret `PAYER_PRIVATE_KEY`) can pay them once with `only` = `tool` ($0.003)
 - [x] 402 Index (2026-11-14): both paid routes registered through its API (category `crypto`) and approved after domain verification via `/.well-known/402index-verify.txt` (`INDEX402_VERIFY_HASH`); the claim token for editing listings is kept outside the repo
 - [x] agent-tools.cloud (2026-11-14): both paid routes auto-verified and listed, MCP server indexed (submitted through its API, contact johnzuo305@gmail.com)
-- [ ] PayAPI Market: both paid routes submitted through its API on 2026-11-14 (pending review). Its review pays one call per route from its own wallet, which also gets the HTTP routes listed in the CDP Bazaar
+- [x] PayAPI Market: both paid routes submitted through its API on 2026-11-14 and live (weekly report of 2026-12-01: about 900 agent finds per validator route in 7 days, no calls from them). Its review pays one call per route from its own wallet, which also gets the HTTP routes listed in the CDP Bazaar
 - [ ] mcpservers.org: web form (owner to submit)
 - [ ] Glama, PulseMCP: pick servers up from the MCP Registry automatically; Smithery and AllMCPs need the owner's account
 - [ ] First paid call from an agent that is not a directory, verifier or probe
@@ -227,7 +229,7 @@ curl -i "localhost:8787/v1/solana-validators/validator?vote=JDMq8hxZnad2smKLGkFb
 ### M2 — Next experiments (each one only after a demand check)
 - [x] Token unlock feasibility check (2026-11-15): 9 of 23 large upcoming unlocks readable on-chain, the largest (MON) and most L1 unlocks custodial; a general calendar is not feasible. See `notes/research/2026-11-15-token-unlocks-feasibility.md`
 - [x] SOL stake unlock calendar (`solana-unlocks`, 2026-11-16): 1 free + 2 paid endpoints from an hourly stake lockup snapshot
-- [x] Unlock endpoints listed (2026-11-16): `/calendar` and `/unlocks` live on 402 Index (domain already verified) and agent-tools.cloud (auto-verified); PayAPI Market submissions pending review (its review pays one call per route)
+- [x] Unlock endpoints listed (2026-11-16): `/calendar` and `/unlocks` live on 402 Index (domain already verified) and agent-tools.cloud (auto-verified); also live on PayAPI Market (6 agent finds in the week to 2026-12-01)
 - [ ] Solana vesting escrows by mint (Streamflow + Jupiter Lock), if the unlock calendar finds users
 - [ ] Validator history (needs storage, e.g. a daily GitHub Actions snapshot) once the live endpoints have users
 - [ ] Ethereum validators: on hold (≈1M validators do not fit the free D1 tier; operator labels have licence issues)
