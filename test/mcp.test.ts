@@ -241,4 +241,72 @@ describe("MCP paid tools", () => {
       stubSolanaRpc();
     }
   });
+
+  it("tell the payer why the facilitator refused a payment", async () => {
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url === "https://facilitator-mcp-refuse.test/supported") {
+        return Response.json({ kinds: [{ x402Version: 2, scheme: "exact", network: "eip155:84532" }], extensions: [], signers: {} });
+      }
+      if (url === "https://facilitator-mcp-refuse.test/verify") {
+        // The facilitator answers an invalid payment with 400 and isValid: false
+        return Response.json(
+          { isValid: false, invalidReason: "insufficient_funds", payer: "0x00000000000000000000000000000000000000aa" },
+          { status: 400 }
+        );
+      }
+      return realFetch(input, init);
+    });
+    const env = {
+      DB: await seededDb(),
+      X402_PAY_TO: "0x0000000000000000000000000000000000000001",
+      X402_NETWORK: "eip155:84532",
+      X402_FACILITATOR_URL: "https://facilitator-mcp-refuse.test",
+    };
+    const call = (meta?: Record<string, unknown>) =>
+      app.request(
+        "https://example.test/mcp",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "User-Agent": "testbot/1.0 (+https://example.test)" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "solana_validators_get_validator", arguments: { vote: FIXTURE_VOTE }, ...(meta ? { _meta: meta } : {}) },
+          }),
+        },
+        env,
+        ctx
+      );
+    try {
+      const required = JSON.parse(((await (await call()).json()) as any).result.content[0].text);
+      const accepted = required.accepts[0];
+      const payment = {
+        x402Version: 2,
+        resource: required.resource,
+        accepted,
+        payload: {
+          signature: `0x${"11".repeat(65)}`,
+          authorization: {
+            from: "0x00000000000000000000000000000000000000aa",
+            to: accepted.payTo,
+            value: accepted.amount,
+            validAfter: "0",
+            validBefore: String(Math.floor(Date.now() / 1000) + 600),
+            nonce: `0x${"22".repeat(32)}`,
+          },
+        },
+      };
+      const body = (await (await call({ "x402/payment": payment })).json()) as any;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).not.toBe("Internal Server Error");
+      const refused = JSON.parse(body.result.content[0].text);
+      expect(refused.error).toContain("insufficient_funds");
+    } finally {
+      vi.unstubAllGlobals();
+      stubSolanaRpc();
+    }
+  });
 });

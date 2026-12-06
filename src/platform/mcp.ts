@@ -29,6 +29,7 @@ import {
 } from "./requests";
 
 export { toolName };
+import { appendLogDetail, errorDetail } from "./telemetry";
 import { type X402Config, configKey, initializedResourceServer, paymentExtensions, readX402Config } from "./x402";
 import { MCP_FREE_CALLS_PER_DAY, freeCallClient, freeCallsUsed, hasFreeCall, recordFreeCall, utcDay } from "./freecalls";
 
@@ -316,7 +317,14 @@ function buildServer(datasets: Dataset[], handlers: Hono<AppEnv>, c: Context<App
           }
           const mcpUrl = new URL("/mcp", c.req.url).toString();
           const paid = await paymentWrapper(config, dataset, endpoint, mcpUrl);
-          return paid(run)(args, extra);
+          const result = await paid(run)(args, extra);
+          // Record why a payment was refused (e.g. insufficient_funds), which
+          // the payer sees in the payment requirements it gets back
+          const refused = result.isError ? (result.structuredContent as { error?: unknown } | undefined)?.error : undefined;
+          if (payment && typeof refused === "string") {
+            c.set("logDetail", appendLogDetail(c.get("logDetail"), `[x402 refused] ${errorDetail(refused)}`));
+          }
+          return result;
         }
       );
     }

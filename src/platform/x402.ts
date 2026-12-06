@@ -203,6 +203,25 @@ export const configKey = (config: X402Config) =>
 // ready is kept.
 let readyServer: { key: string; server: x402ResourceServer } | null = null;
 
+// The facilitator answers an invalid payment (insufficient funds, a bad
+// signature, the wrong amount, ...) with a non-2xx status and isValid: false,
+// which the client library throws as a VerifyError. Unhandled, the MCP
+// payment wrapper turns that into a bare "Internal Server Error" and the HTTP
+// middleware into a 5xx, so the payer never learns why. Turn it back into an
+// ordinary failed verification: the payer gets the payment requirements with
+// the reason, as for any other invalid payment.
+export async function recoverRejectedPayment(context: { error: Error }) {
+  const error = context.error as Error & { invalidReason?: unknown; invalidMessage?: unknown; payer?: unknown };
+  if (error?.name !== "VerifyError" || typeof error.invalidReason !== "string") return;
+  const invalidMessage = typeof error.invalidMessage === "string" ? error.invalidMessage : undefined;
+  const payer = typeof error.payer === "string" ? error.payer : undefined;
+  console.warn(`x402 payment rejected by the facilitator: ${error.message}${payer ? ` (payer ${payer})` : ""}`);
+  return {
+    recovered: true as const,
+    result: { isValid: false, invalidReason: error.invalidReason, invalidMessage, payer },
+  };
+}
+
 function newResourceServer(config: X402Config): x402ResourceServer {
   const facilitator = new HTTPFacilitatorClient(facilitatorConfig(config));
   const server = new x402ResourceServer(facilitator).register(
@@ -211,6 +230,7 @@ function newResourceServer(config: X402Config): x402ResourceServer {
   );
   server.registerExtension(bazaarResourceServerExtension);
   server.registerExtension(builderCodeResourceServerExtension);
+  server.onVerifyFailure(recoverRejectedPayment);
   return server;
 }
 
